@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Feedback Intelligence Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Cabinet+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+/* ════════════════════════════════════════
+   RESET & TOKENS
+════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink:        #0b0a09;
+  --ink-2:      #2a2620;
+  --ink-3:      #6b6458;
+  --ink-4:      #a89f94;
+  --cream:      #f7f4ef;
+  --cream-2:    #ede9e2;
+  --cream-3:    #e3ddd4;
+  --line:       #d8d2c8;
+  --line-2:     #c8c0b4;
+
+  --gold:       #c8922a;
+  --gold-light: #f5e6c8;
+  --gold-bg:    #fdf8ef;
+
+  --forest:     #2d6a4a;
+  --forest-light:#c8e6d4;
+  --forest-bg:  #f0f8f3;
+
+  --rust:       #b84a2a;
+  --rust-light: #f0d0c4;
+  --rust-bg:    #fdf2ee;
+
+  --slate:      #3a5a7c;
+  --slate-light:#c4d6e8;
+  --slate-bg:   #f0f5fa;
+
+  --amber:      #c87820;
+  --amber-light:#f0ddb4;
+  --amber-bg:   #fdf8ee;
+
+  --r:     10px;
+  --r-sm:  6px;
+  --r-lg:  16px;
+  --r-xl:  24px;
+
+  --shadow-sm: 0 1px 4px rgba(11,10,9,.06);
+  --shadow:    0 3px 12px rgba(11,10,9,.08);
+  --shadow-lg: 0 8px 32px rgba(11,10,9,.12);
+
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body:    'Cabinet Grotesk', sans-serif;
+  --font-mono:    'DM Mono', monospace;
+}
+
+html, body { height: 100%; }
+body {
+  font-family: var(--font-body);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* Grain overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 999; pointer-events: none;
+  opacity: .025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 128px;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--cream-2); }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 99px; }
+
+/* ════════════════════════════════════════
+   UPLOAD SCREEN
+════════════════════════════════════════ */
+#upload-screen {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px 20px;
+  background: var(--cream);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Decorative background rings */
+#upload-screen::before,
+#upload-screen::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+#upload-screen::before { width: 600px; height: 600px; top: -200px; right: -200px; opacity: .5; }
+#upload-screen::after  { width: 400px; height: 400px; bottom: -150px; left: -150px; opacity: .4; }
+
+.upload-wrapper {
+  width: 100%; max-width: 620px;
+  position: relative; z-index: 1;
+}
+
+.upload-brand {
+  text-align: center; margin-bottom: 40px;
+}
+.upload-brand-tag {
+  font-family: var(--font-mono);
+  font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--ink-3); margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.upload-brand-tag::before, .upload-brand-tag::after {
+  content: ''; flex: 1; max-width: 48px; height: 1px; background: var(--line-2);
+}
+.upload-brand h1 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 6vw, 56px);
+  font-weight: 400; line-height: 1.1; letter-spacing: -.5px;
+  color: var(--ink);
+}
+.upload-brand h1 em {
+  font-style: italic; color: var(--gold);
+}
+.upload-brand p {
+  font-size: 15px; color: var(--ink-3); margin-top: 10px; line-height: 1.6;
+}
+
+.upload-card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 36px 40px;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Field groups */
+.field { margin-bottom: 22px; }
+.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1px;
+  color: var(--ink-3); margin-bottom: 8px;
+}
+.field-hint { font-size: 11px; color: var(--ink-4); margin-top: 5px; line-height: 1.5; }
+
+/* Drop Zone */
+.drop-zone {
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-lg);
+  padding: 32px 24px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--cream);
+  position: relative;
+  transition: all .2s;
+}
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  width: 100%; height: 100%;
+}
+.drop-zone:hover { border-color: var(--gold); background: var(--gold-bg); }
+.drop-zone.over  { border-color: var(--gold); border-style: solid; background: var(--gold-bg); }
+.drop-zone.ready { border-color: var(--forest); border-style: solid; background: var(--forest-bg); }
+.drop-zone.error { border-color: var(--rust); border-style: solid; background: var(--rust-bg); }
+
+.dz-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.dz-main { font-size: 14px; font-weight: 700; color: var(--ink-2); margin-bottom: 3px; }
+.dz-sub  { font-size: 12px; color: var(--ink-4); }
+.drop-zone.ready .dz-main { color: var(--forest); }
+.drop-zone.ready .dz-sub  { color: var(--forest); opacity: .75; }
+
+/* Column mapper */
+.mapper {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px 20px;
+  margin-top: 18px;
+  display: none;
+}
+.mapper.visible { display: block; }
+.mapper-title {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--ink-3);
+  margin-bottom: 14px;
+}
+.mapper-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.map-row { display: flex; flex-direction: column; gap: 5px; }
+.map-label { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+.map-select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-family: var(--font-body); font-size: 12px;
+  background: white; color: var(--ink);
+  outline: none; cursor: pointer;
+  transition: border-color .15s;
+}
+.map-select:focus { border-color: var(--gold); }
+.map-optional { font-size: 10px; color: var(--ink-4); font-style: italic; }
+
+/* API Key */
+.api-row { display: flex; gap: 10px; align-items: flex-end; }
+.api-row .field { flex: 1; margin-bottom: 0; }
+input[type="password"], input[type="text"] {
+  width: 100%;
+  padding: 10px 13px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  font-family: var(--font-mono); font-size: 12px;
+  background: white; color: var(--ink);
+  outline: none;
+  transition: border-color .2s;
+}
+input:focus { border-color: var(--gold); }
+input::placeholder { color: var(--ink-4); }
+
+.divider { height: 1px; background: var(--line); margin: 24px 0; }
+
+/* Buttons */
+.btn-primary {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 14px 24px;
+  background: var(--ink); color: var(--cream);
+  border: none; border-radius: var(--r);
+  font-family: var(--font-body); font-size: 15px; font-weight: 700;
+  cursor: pointer; letter-spacing: -.2px;
+  transition: all .15s;
+}
+.btn-primary:hover { background: var(--ink-2); transform: translateY(-1px); box-shadow: var(--shadow); }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-sm {
+  padding: 9px 16px;
+  background: var(--ink); color: var(--cream);
+  border: none; border-radius: var(--r-sm);
+  font-family: var(--font-body); font-size: 12px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+  transition: all .15s; display: flex; align-items: center; gap: 6px;
+}
+.btn-sm:hover { background: var(--ink-2); }
+.btn-sm:disabled { opacity: .4; cursor: not-allowed; }
+.btn-ghost {
+  padding: 8px 14px;
+  background: transparent; color: var(--ink-3);
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  cursor: pointer; transition: all .15s;
+}
+.btn-ghost:hover { border-color: var(--ink-3); color: var(--ink); }
+
+.err-msg {
+  margin-top: 12px; padding: 10px 14px;
+  background: var(--rust-bg); border: 1px solid var(--rust-light);
+  border-radius: var(--r-sm); font-size: 12px; color: var(--rust);
+  display: none;
+}
+
+/* ════════════════════════════════════════
+   DASHBOARD SCREEN
+════════════════════════════════════════ */
+#dashboard-screen { display: none; }
+#dashboard-screen.visible { display: block; }
+
+/* Top bar */
+.topbar {
+  background: var(--ink);
+  padding: 0 32px;
+  height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 200;
+}
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.topbar-logo {
+  font-family: var(--font-display);
+  font-size: 18px; color: var(--cream);
+  display: flex; align-items: center; gap: 8px;
+}
+.topbar-logo em { font-style: italic; color: var(--gold); }
+.topbar-sep { width: 1px; height: 20px; background: rgba(255,255,255,.15); }
+.topbar-meta {
+  font-family: var(--font-mono); font-size: 11px; color: rgba(255,255,255,.5);
+  display: flex; align-items: center; gap: 8px;
+}
+.topbar-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--forest-light); }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+/* Dashboard page */
+.dash-page { max-width: 1380px; margin: 0 auto; padding: 28px 28px 64px; }
+
+/* Section label */
+.section-label {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1.4px; color: var(--ink-4);
+  margin-bottom: 12px; margin-top: 28px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* ── KPI STRIP ── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi {
+  background: white; border: 1px solid var(--line);
+  border-radius: var(--r-lg); padding: 18px 20px;
+  position: relative; overflow: hidden;
+  transition: box-shadow .2s, transform .2s;
+  animation: fadeUp .5s ease both;
+}
+.kpi:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+.kpi-accent {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 3px 3px 0 0;
+}
+.kpi-label {
+  font-family: var(--font-mono); font-size: 9px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--ink-4);
+  margin-bottom: 8px;
+}
+.kpi-value {
+  font-family: var(--font-display); font-size: 36px; line-height: 1;
+  letter-spacing: -.5px; margin-bottom: 4px;
+}
+.kpi-sub { font-size: 11px; color: var(--ink-4); }
+.kpi-bar { margin-top: 10px; height: 3px; background: var(--cream-2); border-radius: 99px; overflow: hidden; }
+.kpi-bar-fill { height: 100%; border-radius: 99px; transition: width 1.2s cubic-bezier(.4,0,.2,1); }
+
+/* ── INSIGHT STRIP ── */
+.insight-strip {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.insight {
+  flex: 1; min-width: 160px;
+  background: white; border: 1px solid var(--line);
+  border-radius: var(--r); padding: 13px 15px;
+  display: flex; align-items: flex-start; gap: 11px;
+  animation: fadeUp .5s ease both;
+  transition: box-shadow .2s;
+}
+.insight:hover { box-shadow: var(--shadow-sm); }
+.ins-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+.ins-title { font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
+.ins-desc  { font-size: 11px; color: var(--ink-3); line-height: 1.4; }
+.insight.good   { border-left: 3px solid var(--forest); }
+.insight.warn   { border-left: 3px solid var(--amber); }
+.insight.danger { border-left: 3px solid var(--rust); }
+.insight.info   { border-left: 3px solid var(--slate); }
+
+/* ── AI SUMMARY ── */
+.ai-block {
+  background: var(--ink);
+  border-radius: var(--r-xl);
+  padding: 28px 32px;
+  margin-bottom: 20px;
+  position: relative; overflow: hidden;
+  animation: fadeUp .5s ease both;
+}
+.ai-block::before {
+  content: '';
+  position: absolute; top: -80px; right: -80px;
+  width: 260px; height: 260px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(200,146,42,.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.ai-eyebrow {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1.5px;
+  color: rgba(255,255,255,.4);
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 16px;
+}
+.ai-pulse {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--gold);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+.ai-headline {
+  font-family: var(--font-display); font-size: 22px; font-style: italic;
+  color: var(--gold); margin-bottom: 10px; line-height: 1.3;
+}
+.ai-overview {
+  font-size: 14px; color: rgba(255,255,255,.75); line-height: 1.75;
+  max-width: 820px; margin-bottom: 22px;
+}
+.ai-themes-grid {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 10px;
+}
+.ai-theme {
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: var(--r); padding: 14px;
+  transition: background .15s;
+}
+.ai-theme:hover { background: rgba(255,255,255,.08); }
+.ai-theme-emo { font-size: 18px; margin-bottom: 6px; }
+.ai-theme-title { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.9); margin-bottom: 4px; }
+.ai-theme-desc  { font-size: 11px; color: rgba(255,255,255,.55); line-height: 1.5; }
+.ai-theme-tag {
+  display: inline-block; margin-top: 7px;
+  font-family: var(--font-mono); font-size: 9px; font-weight: 500;
+  padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .5px;
+}
+.t-pos { background: rgba(45,106,74,.3);  color: #7dd9a4; }
+.t-neg { background: rgba(184,74,42,.3);  color: #f4a48a; }
+.t-sug { background: rgba(200,120,32,.3); color: #f5c878; }
+.ai-ph {
+  font-family: var(--font-display); font-style: italic;
+  font-size: 15px; color: rgba(255,255,255,.35); line-height: 1.7;
+}
+.ai-actions {
+  display: flex; gap: 8px; margin-top: 18px;
+  padding-top: 18px; border-top: 1px solid rgba(255,255,255,.1);
+  flex-wrap: wrap;
+}
+
+/* ── CHARTS ROW ── */
+.charts-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 14px; margin-bottom: 14px;
+}
+
+/* ── CARD ── */
+.card {
+  background: white; border: 1px solid var(--line);
+  border-radius: var(--r-lg); padding: 22px;
+  animation: fadeUp .5s ease both;
+}
+.card-top {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 18px;
+}
+.card-title {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--ink-4);
+  display: flex; align-items: center; gap: 7px;
+}
+.card-badge {
+  font-family: var(--font-mono); font-size: 10px;
+  padding: 3px 9px; border-radius: 99px;
+  background: var(--cream-2); color: var(--ink-3);
+  border: 1px solid var(--line);
+}
+
+/* Rating bars */
+.rbar-list { display: flex; flex-direction: column; gap: 9px; }
+.rbar-row  { display: flex; align-items: center; gap: 9px; }
+.rbar-lbl  {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  color: var(--ink-2); min-width: 24px;
+  display: flex; align-items: center; gap: 3px;
+}
+.rbar-star { color: var(--gold); font-size: 10px; }
+.rbar-track {
+  flex: 1; height: 8px; background: var(--cream-2);
+  border-radius: 99px; overflow: hidden;
+}
+.rbar-fill {
+  height: 100%; border-radius: 99px;
+  transition: width 1.2s cubic-bezier(.4,0,.2,1);
+}
+.rf5 { background: var(--forest); }
+.rf4 { background: #5aab7a; }
+.rf3 { background: var(--gold); }
+.rf2 { background: #d07040; }
+.rf1 { background: var(--rust); }
+.rbar-n   { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); min-width: 20px; text-align: right; }
+.rbar-pct { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); min-width: 32px; text-align: right; }
+
+/* Donut */
+.donut-wrap { display: flex; align-items: center; gap: 18px; }
+.donut-rel  { position: relative; flex-shrink: 0; }
+.donut-ctr  { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+.donut-val  { font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--ink); }
+.donut-lbl  { font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+.dleg       { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.dl-row     { display: flex; align-items: center; gap: 7px; }
+.dl-dot     { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+.dl-name    { font-size: 12px; color: var(--ink-3); flex: 1; }
+.dl-n       { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.dl-pct     { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); min-width: 28px; text-align: right; }
+
+/* Completion meter */
+.compl-row { display: flex; align-items: center; gap: 9px; margin-top: 4px; }
+.compl-bar { flex: 1; height: 6px; background: var(--cream-2); border-radius: 99px; overflow: hidden; }
+.compl-fill { height: 100%; background: var(--slate); border-radius: 99px; transition: width 1s .5s ease; }
+.compl-val  { font-family: var(--font-mono); font-size: 11px; color: var(--slate); font-weight: 500; }
+
+/* Date mini */
+.date-cols { display: flex; gap: 8px; }
+.date-col  {
+  flex: 1; background: var(--cream); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 13px 12px; text-align: center;
+  position: relative; overflow: hidden;
+}
+.date-col::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; }
+.date-col:nth-child(1)::after { background: var(--slate); }
+.date-col:nth-child(2)::after { background: var(--gold); }
+.date-col:nth-child(3)::after { background: var(--forest); }
+.date-col:nth-child(4)::after { background: var(--rust); }
+.date-lbl   { font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 5px; }
+.date-count { font-family: var(--font-display); font-size: 26px; line-height: 1; color: var(--ink); }
+.date-avg   { font-size: 11px; color: var(--ink-4); margin-top: 3px; }
+.mini-bars  { display: flex; gap: 3px; align-items: flex-end; height: 24px; margin-top: 8px; justify-content: center; }
+
+/* ── FEEDBACK DESCRIPTION SUMMARY ── */
+.fds-card { margin-bottom: 14px; }
+.fds-ph {
+  font-size: 13px; color: var(--ink-4); font-style: italic; line-height: 1.6;
+}
+.fds-ph strong { color: var(--ink-3); font-style: normal; }
+.fds-body { font-size: 14px; color: var(--ink-2); line-height: 1.8; }
+.fds-summary-text {
+  font-size: 14px; color: var(--ink-2); line-height: 1.8;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  background: var(--cream);
+  border-left: 3px solid var(--gold);
+  border-radius: 0 var(--r) var(--r) 0;
+}
+.fds-tags {
+  display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px;
+}
+.fds-tag {
+  font-family: var(--font-mono); font-size: 11px;
+  padding: 4px 11px; border-radius: 99px;
+  background: var(--cream-2); color: var(--ink-3);
+  border: 1px solid var(--line);
+}
+.fds-tag.pos { background: var(--forest-bg); color: var(--forest); border-color: var(--forest-light); }
+.fds-tag.neg { background: var(--rust-bg);   color: var(--rust);   border-color: var(--rust-light); }
+.fds-tag.neu { background: var(--amber-bg);  color: var(--amber);  border-color: var(--amber-light); }
+.fds-meta {
+  font-family: var(--font-mono); font-size: 10px; color: var(--ink-4);
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fds-actions { margin-top: 14px; }
+
+/* Heatmap */
+.hm-wrap { overflow-x: auto; }
+.hm-tbl  { width: 100%; border-collapse: collapse; font-size: 12px; }
+.hm-tbl th {
+  font-family: var(--font-mono); font-size: 9px; text-transform: uppercase;
+  letter-spacing: .7px; color: var(--ink-4); padding: 7px 11px;
+  text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.hm-tbl th:first-child { text-align: left; }
+.hm-tbl td {
+  padding: 9px 11px; border-bottom: 1px solid var(--cream-2);
+  text-align: center; vertical-align: middle;
+}
+.hm-tbl td:first-child { text-align: left; }
+.hm-tbl tr:last-child td { border-bottom: none; }
+.hm-tbl tr:hover td { background: var(--cream); }
+.col-name  { font-size: 13px; font-weight: 700; color: var(--ink); }
+.col-count { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); }
+.hcell {
+  width: 34px; height: 26px; border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  margin: auto; cursor: default; transition: transform .15s;
+}
+.hcell:hover { transform: scale(1.15); }
+.h-zero { background: var(--cream-2); color: var(--ink-4); }
+.h-lo   { background: var(--rust-light);   color: var(--rust); }
+.h-mid  { background: var(--amber-light);  color: var(--amber); }
+.h-hi   { background: var(--forest-light); color: var(--forest); }
+.avg-pill {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+  padding: 3px 10px; border-radius: 99px;
+}
+.ap-lo   { background: var(--rust-bg);   color: var(--rust); }
+.ap-mid  { background: var(--amber-bg);  color: var(--amber); }
+.ap-hi   { background: var(--forest-bg); color: var(--forest); }
+
+/* Feedback grid */
+.fb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fb-card {
+  background: var(--cream); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 14px 16px;
+  border-left: 3px solid transparent;
+  transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.fb-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); border-color: var(--line-2); }
+.fb-card.rs5 { border-left-color: var(--forest); }
+.fb-card.rs4 { border-left-color: #5aab7a; }
+.fb-card.rs3 { border-left-color: var(--gold); }
+.fb-card.rs2 { border-left-color: #d07040; }
+.fb-card.rs1 { border-left-color: var(--rust); }
+.fb-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; }
+.fb-stars { display: flex; gap: 1px; }
+.fb-star { font-size: 10px; }
+.fb-rating-lbl { font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+.fb-tag {
+  font-family: var(--font-mono); font-size: 10px;
+  background: white; color: var(--ink-3);
+  padding: 2px 7px; border-radius: 4px; border: 1px solid var(--line);
+}
+.fb-body {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 13px; color: var(--ink-2); line-height: 1.6; font-style: italic;
+}
+.fb-body.empty { font-family: var(--font-mono); font-style: normal; font-size: 11px; color: var(--ink-4); }
+.fb-count-tag {
+  font-family: var(--font-mono); font-size: 10px;
+  background: var(--slate-bg); color: var(--slate);
+  padding: 2px 7px; border-radius: 4px;
+}
+
+/* Note box */
+.note-box {
+  margin-top: 12px; padding: 11px 15px;
+  background: var(--cream-2); border: 1px solid var(--line);
+  border-radius: var(--r-sm); font-size: 12px; color: var(--ink-3); line-height: 1.5;
+}
+.note-box strong { color: var(--ink-2); }
+
+/* Spinner */
+.spin {
+  display: inline-block; width: 13px; height: 13px;
+  border: 2px solid rgba(247,244,239,.2); border-top-color: var(--cream);
+  border-radius: 50%; animation: spin .65s linear infinite;
+}
+.spin-dark {
+  border-color: rgba(11,10,9,.15); border-top-color: var(--ink);
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeUp { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+.kpi:nth-child(1){animation-delay:.0s} .kpi:nth-child(2){animation-delay:.07s}
+.kpi:nth-child(3){animation-delay:.14s} .kpi:nth-child(4){animation-delay:.21s}
+.kpi:nth-child(5){animation-delay:.28s}
+
+@media(max-width:1000px){
+  .kpi-strip      { grid-template-columns: repeat(3,1fr); }
+  .charts-row     { grid-template-columns: 1fr; }
+  .ai-themes-grid { grid-template-columns: 1fr 1fr; }
+  .fb-grid        { grid-template-columns: 1fr; }
+}
+@media(max-width:640px){
+  .kpi-strip { grid-template-columns: 1fr 1fr; }
+  .mapper-grid { grid-template-columns: 1fr; }
+  .upload-card { padding: 24px 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     UPLOAD SCREEN
+═══════════════════════════════════════════════ -->
+<div id="upload-screen">
+  <div class="upload-wrapper">
+
+    <div class="upload-brand">
+      <div class="upload-brand-tag">Feedback Intelligence</div>
+      <h1>Feedback<br><em>Dashboard</em></h1>
+      <p>Upload any assessment feedback CSV and get a full analytics dashboard — automatically.</p>
+    </div>
+
+    <div class="upload-card">
+
+      <!-- Step 1: CSV Upload -->
+      <label class="field-label">Step 1 — Upload Feedback CSV</label>
+      <div class="drop-zone" id="drop-zone"
+           ondragover="ev(event,'over')" ondragleave="ev(event,'leave')" ondrop="ev(event,'drop')">
+        <input type="file" accept=".csv" id="file-input" onchange="onFile(event)"/>
+        <span class="dz-icon" id="dz-icon">📊</span>
+        <div class="dz-main" id="dz-main">Drag &amp; drop your CSV here</div>
+        <div class="dz-sub"  id="dz-sub">or click to browse · .csv files only</div>
+      </div>
+
+      <!-- Column Mapper (shown after CSV loads) -->
+      <div class="mapper" id="mapper">
+        <div class="mapper-title">Map your CSV columns</div>
+        <div class="mapper-grid">
+          <div class="map-row">
+            <div class="map-label">Rating / Score <span style="color:var(--rust)">*</span></div>
+            <select class="map-select" id="map-rating"></select>
+          </div>
+          <div class="map-row">
+            <div class="map-label">Written Feedback</div>
+            <select class="map-select" id="map-desc"></select>
+            <span class="map-optional">optional</span>
+          </div>
+          <div class="map-row">
+            <div class="map-label">College / Group</div>
+            <select class="map-select" id="map-college"></select>
+            <span class="map-optional">optional</span>
+          </div>
+          <div class="map-row">
+            <div class="map-label">Date</div>
+            <select class="map-select" id="map-date"></select>
+            <span class="map-optional">optional</span>
+          </div>
+          <div class="map-row">
+            <div class="map-label">Assessment / Title</div>
+            <select class="map-select" id="map-title"></select>
+            <span class="map-optional">optional</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Step 2: API Key -->
+      <label class="field-label">Step 2 — Anthropic API Key <span style="color:var(--ink-4);font-weight:400;font-style:italic">(optional — for AI summary)</span></label>
+      <input type="password" id="api-key" placeholder="sk-ant-… leave blank to skip AI summary"/>
+      <div class="field-hint">Used only in your browser. Never stored or sent anywhere except api.anthropic.com.</div>
+
+      <div class="divider"></div>
+
+      <button class="btn-primary" id="start-btn" onclick="buildDashboard()">
+        Build Dashboard →
+      </button>
+      <div class="err-msg" id="err-msg"></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     DASHBOARD SCREEN
+═══════════════════════════════════════════════ -->
+<div id="dashboard-screen">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo">Feedback <em>Intelligence</em></div>
+      <div class="topbar-sep"></div>
+      <div class="topbar-meta">
+        <div class="topbar-dot"></div>
+        <span id="tb-title">Dashboard</span>
+        <span>·</span>
+        <span id="tb-count">0 responses</span>
+        <span>·</span>
+        <span id="tb-colleges">0 groups</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn-ghost" onclick="resetApp()">← Upload New CSV</button>
+      <button class="btn-sm" id="ai-btn" onclick="generateAI()">✦ Generate AI Summary</button>
+    </div>
+  </div>
+
+  <div class="dash-page">
+
+    <!-- KPI Strip -->
+    <div class="section-label">Overview</div>
+    <div class="kpi-strip" id="kpi-strip"></div>
+
+    <!-- Insight Chips -->
+    <div class="insight-strip" id="insight-strip"></div>
+
+    <!-- AI Summary -->
+    <div class="ai-block" id="ai-block">
+      <div class="ai-eyebrow"><div class="ai-pulse"></div>AI-Generated Summary</div>
+      <div id="ai-out">
+        <div class="ai-ph">Click <strong style="color:var(--gold)">"Generate AI Summary"</strong> in the top-right corner to get a crisp, intelligent analysis of what students said — key themes, pain points, and praise extracted from all responses.</div>
+      </div>
+    </div>
+
+    <!-- Feedback Description Summary -->
+    <div class="section-label">Feedback Description Summary</div>
+    <div class="card fds-card" id="fds-card">
+      <div class="card-top">
+        <div class="card-title">📝 What Students Actually Said</div>
+        <button class="btn-sm" id="fds-btn" onclick="generateFeedbackSummary()">✦ Summarise Descriptions</button>
+      </div>
+      <div id="fds-out">
+        <div class="fds-ph">Click <strong>"Summarise Descriptions"</strong> to get a concise plain-English summary of everything students wrote — common themes, recurring words, and overall tone.</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="section-label">Distributions</div>
+    <div class="charts-row">
+      <div class="card">
+        <div class="card-top">
+          <div class="card-title">⬛ Rating Breakdown</div>
+          <div class="card-badge" id="badge-total">n=0</div>
+        </div>
+        <div class="rbar-list" id="rbar-list"></div>
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--cream-2)">
+          <div class="card-title" style="margin-bottom:10px">✍ Written Feedback Rate</div>
+          <div class="compl-row">
+            <div class="compl-bar"><div class="compl-fill" id="compl-fill" style="width:0%"></div></div>
+            <div class="compl-val" id="compl-val">0/0</div>
+          </div>
+          <div style="font-size:11px;color:var(--ink-4);margin-top:4px" id="compl-sub">students left a written description</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top"><div class="card-title">◎ Sentiment Split</div></div>
+        <div class="donut-wrap">
+          <div class="donut-rel">
+            <svg id="donut-svg" width="110" height="110" viewBox="0 0 110 110"></svg>
+            <div class="donut-ctr">
+              <div class="donut-val" id="donut-avg">—</div>
+              <div class="donut-lbl">avg ★</div>
+            </div>
+          </div>
+          <div class="dleg" id="dleg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top"><div class="card-title">📅 By Date</div></div>
+        <div class="date-cols" id="date-cols">
+          <div style="color:var(--ink-4);font-size:12px;font-style:italic">No date column mapped.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="section-label">College / Group Breakdown</div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-top">
+        <div class="card-title">🏛 Rating Heatmap by Group</div>
+        <div class="card-badge" id="badge-groups">0 groups</div>
+      </div>
+      <div class="hm-wrap"><table class="hm-tbl" id="hm-tbl">
+        <thead><tr>
+          <th>Group</th><th>Responses</th>
+          <th>1★</th><th>2★</th><th>3★</th><th>4★</th><th>5★</th>
+          <th>Avg</th><th>Sentiment</th>
+        </tr></thead>
+        <tbody id="hm-body"></tbody>
+      </table></div>
+    </div>
+
+    <!-- Feedback Wall -->
+    <div class="section-label">Individual Responses</div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-top">
+        <div class="card-title">💬 Written Feedback</div>
+        <div class="card-badge" id="badge-fb">0 with text</div>
+      </div>
+      <div class="fb-grid" id="fb-grid">
+        <div style="color:var(--ink-4);font-style:italic;font-size:13px;padding:20px 0">No written feedback found.</div>
+      </div>
+      <div class="note-box" id="note-box" style="display:none"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+/* ── App State ── */
+let APP = {
+  rows: [],
+  cols: [],
+  map: { rating:'', desc:'', college:'', date:'', title:'' },
+  apiKey: '',
+  data: []   // processed records
+};
+
+/* ════════ UPLOAD & PARSE ════════ */
+function ev(e, type) {
+  e.preventDefault();
+  const z = document.getElementById('drop-zone');
+  if (type === 'over')  z.classList.add('over');
+  if (type === 'leave') z.classList.remove('over');
+  if (type === 'drop')  { z.classList.remove('over'); onFile(null, e.dataTransfer.files[0]); }
+}
+
+function onFile(event, file) {
+  const f = file || event.target.files[0];
+  if (!f) return;
+  if (!f.name.endsWith('.csv')) { showErr('Please upload a .csv file.'); return; }
+
+  setDZ('loading', '⏳', 'Parsing…', f.name);
+
+  Papa.parse(f, {
+    header: true, skipEmptyLines: true,
+    complete: (res) => {
+      if (!res.data || res.data.length === 0) { setDZ('error','⚠️','Parse failed','No rows found'); return; }
+      APP.rows = res.data;
+      APP.cols = res.meta.fields || [];
+      setDZ('ready', '✅', f.name, `${APP.rows.length} rows detected`);
+      populateMapper(APP.cols);
+      document.getElementById('mapper').classList.add('visible');
+    },
+    error: (e) => setDZ('error','⚠️','Error', e.message)
+  });
+}
+
+function setDZ(state, icon, main, sub) {
+  const z = document.getElementById('drop-zone');
+  z.className = 'drop-zone ' + (state === 'loading' ? '' : state);
+  document.getElementById('dz-icon').textContent = icon;
+  document.getElementById('dz-main').textContent = main;
+  document.getElementById('dz-sub').textContent  = sub;
+}
+
+function populateMapper(cols) {
+  const none = '<option value="">— none —</option>';
+  const opts = cols.map(c => `<option value="${escH(c)}">${escH(c)}</option>`).join('');
+  const full = none + opts;
+
+  // Auto-detect common column names
+  const guess = (keywords) => cols.find(c =>
+    keywords.some(k => c.toLowerCase().includes(k.toLowerCase()))
+  ) || '';
+
+  const selectors = {
+    rating:  { el: 'map-rating',  guess: guess(['rating','score','stars','Rating','Score']) },
+    desc:    { el: 'map-desc',    guess: guess(['description','feedback','comment','text','desc','Description','Feedback']) },
+    college: { el: 'map-college', guess: guess(['college','school','group','institution','org','College','College Name']) },
+    date:    { el: 'map-date',    guess: guess(['date','time','Date','submitted']) },
+    title:   { el: 'map-title',   guess: guess(['title','assessment','course','Assessment']) },
+  };
+
+  Object.entries(selectors).forEach(([key, cfg]) => {
+    const el = document.getElementById(cfg.el);
+    el.innerHTML = full;
+    if (cfg.guess) el.value = cfg.guess;
+  });
+}
+
+/* ════════ BUILD DASHBOARD ════════ */
+function buildDashboard() {
+  hideErr();
+
+  // Validate
+  const rCol = document.getElementById('map-rating').value;
+  if (!APP.rows.length) { showErr('Please upload a CSV first.'); return; }
+  if (!rCol) { showErr('Please map at least the Rating column.'); return; }
+
+  // Read mappings
+  APP.map = {
+    rating:  rCol,
+    desc:    document.getElementById('map-desc').value,
+    college: document.getElementById('map-college').value,
+    date:    document.getElementById('map-date').value,
+    title:   document.getElementById('map-title').value,
+  };
+  APP.apiKey = document.getElementById('api-key').value.trim();
+
+  // Process rows
+  APP.data = APP.rows.map(r => ({
+    rating:  parseFloat(r[APP.map.rating]) || 0,
+    desc:    (r[APP.map.desc]    || '').toString().trim(),
+    college: (r[APP.map.college] || 'Unknown').toString().trim() || 'Unknown',
+    date:    (r[APP.map.date]    || '').toString().trim(),
+    title:   (r[APP.map.title]   || '').toString().trim(),
+  })).filter(r => r.rating > 0);
+
+  if (!APP.data.length) { showErr('No valid rows found — check the Rating column maps to numeric values.'); return; }
+
+  // Show dashboard
+  document.getElementById('upload-screen').style.display    = 'none';
+  document.getElementById('dashboard-screen').classList.add('visible');
+
+  renderAll();
+}
+
+function renderAll() {
+  const D    = APP.data;
+  const total = D.length;
+  const avg   = D.reduce((s,r) => s+r.rating, 0) / total;
+  const maxR  = Math.max(...D.map(r => r.rating));
+  const minR  = Math.min(...D.map(r => r.rating));
+
+  // Build rating distribution
+  const dist = {};
+  D.forEach(r => { const k = Math.round(r.rating); dist[k] = (dist[k]||0)+1; });
+
+  // Sentiment groups (normalize to 1–5 scale by thirds)
+  const range = maxR - minR || 1;
+  const pos   = D.filter(r => r.rating >= minR + range * 0.6).length;
+  const neg   = D.filter(r => r.rating <= minR + range * 0.3).length;
+  const neut  = total - pos - neg;
+
+  // Written feedback
+  const withText = D.filter(r => r.desc && r.desc.length > 2 && !isPlaceholder(r.desc));
+
+  // Groups (colleges)
+  const groups = {};
+  D.forEach(r => {
+    if (!groups[r.college]) groups[r.college] = [];
+    groups[r.college].push(r);
+  });
+  const groupsSorted = Object.entries(groups)
+    .map(([name,rows]) => ({ name, count:rows.length, avg: rows.reduce((s,r)=>s+r.rating,0)/rows.length, rows }))
+    .sort((a,b) => b.avg - a.avg);
+
+  // Assessment title
+  const titleCounts = {};
+  D.forEach(r => { if(r.title) titleCounts[r.title] = (titleCounts[r.title]||0)+1; });
+  const mainTitle = Object.entries(titleCounts).sort((a,b)=>b[1]-a[1])[0]?.[0] || 'Assessment Feedback';
+
+  // Dates
+  const dateCounts = {};
+  D.forEach(r => { if(r.date) dateCounts[r.date] = (dateCounts[r.date]||0)+1; });
+
+  // ── Top Bar ──
+  document.getElementById('tb-title').textContent    = mainTitle;
+  document.getElementById('tb-count').textContent    = `${total} responses`;
+  document.getElementById('tb-colleges').textContent = `${groupsSorted.length} group${groupsSorted.length!==1?'s':''}`;
+
+  // ── KPIs ──
+  renderKPIs(total, avg, pos, neut, neg);
+
+  // ── Insights ──
+  renderInsights(groupsSorted, withText, total, avg, dist, maxR);
+
+  // ── Rating Bars ──
+  renderRatingBars(dist, total, maxR, minR);
+
+  // ── Donut ──
+  renderDonut(pos, neut, neg, total, avg);
+
+  // ── Date cols ──
+  renderDateCols(dateCounts, D, dist);
+
+  // ── Completion ──
+  const pct = (withText.length / total * 100).toFixed(1);
+  document.getElementById('compl-fill').style.width = pct + '%';
+  document.getElementById('compl-val').textContent  = `${withText.length}/${total}`;
+  document.getElementById('compl-sub').textContent  = `(${pct}%) students left a written description`;
+
+  // ── Heatmap ──
+  renderHeatmap(groupsSorted, dist, minR, maxR);
+
+  // ── Feedback Wall ──
+  renderFeedbackWall(D, withText);
+
+  // ── Badges ──
+  document.getElementById('badge-total').textContent   = `n=${total}`;
+  document.getElementById('badge-groups').textContent  = `${groupsSorted.length} groups`;
+  document.getElementById('badge-fb').textContent      = `${withText.length} with text`;
+}
+
+/* ── KPIs ── */
+function renderKPIs(total, avg, pos, neut, neg) {
+  const posP = (pos/total*100).toFixed(0);
+  const negP = (neg/total*100).toFixed(0);
+  document.getElementById('kpi-strip').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-accent" style="background:var(--slate)"></div>
+      <div class="kpi-label">Total Responses</div>
+      <div class="kpi-value" style="color:var(--slate)">${total}</div>
+      <div class="kpi-sub">All submissions</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:100%;background:var(--slate)"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-accent" style="background:var(--gold)"></div>
+      <div class="kpi-label">Avg Rating</div>
+      <div class="kpi-value" style="color:var(--gold)">${avg.toFixed(2)}</div>
+      <div class="kpi-sub">Out of ${Math.max(...APP.data.map(r=>r.rating)).toFixed(0)}</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" data-w="${(avg/5*100).toFixed(0)}" style="width:0%;background:var(--gold)"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-accent" style="background:var(--forest)"></div>
+      <div class="kpi-label">Positive</div>
+      <div class="kpi-value" style="color:var(--forest)">${pos}</div>
+      <div class="kpi-sub">${posP}% of responses</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" data-w="${posP}" style="width:0%;background:var(--forest)"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-accent" style="background:var(--gold)"></div>
+      <div class="kpi-label">Neutral</div>
+      <div class="kpi-value" style="color:var(--gold)">${neut}</div>
+      <div class="kpi-sub">${(neut/total*100).toFixed(0)}% of responses</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" data-w="${(neut/total*100).toFixed(0)}" style="width:0%;background:var(--gold)"></div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-accent" style="background:var(--rust)"></div>
+      <div class="kpi-label">Negative</div>
+      <div class="kpi-value" style="color:var(--rust)">${neg}</div>
+      <div class="kpi-sub">${negP}% of responses</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" data-w="${negP}" style="width:0%;background:var(--rust)"></div></div>
+    </div>`;
+  setTimeout(() => document.querySelectorAll('.kpi-bar-fill[data-w]')
+    .forEach(e => e.style.width = e.dataset.w + '%'), 200);
+}
+
+/* ── Insights ── */
+function renderInsights(groups, withText, total, avg, dist, maxR) {
+  const top    = groups[0];
+  const bottom = groups[groups.length-1];
+  const textPct = (withText.length/total*100).toFixed(0);
+
+  const items = [];
+  if (top)    items.push({cls:'good',   icon:'🏆', title:`Top Group — ${top.name}`,    desc:`Avg ${top.avg.toFixed(2)}★ across ${top.count} response${top.count!==1?'s':''}`});
+  if (bottom && bottom !== top)
+              items.push({cls:'danger', icon:'⚠️', title:`Needs Attention — ${bottom.name}`, desc:`Avg ${bottom.avg.toFixed(2)}★ — lowest rated group`});
+  if (parseInt(textPct) < 50)
+              items.push({cls:'info',   icon:'📝', title:`${textPct}% Written Feedback`,  desc:`${total - withText.length} of ${total} students gave rating only`});
+
+  const keywords = ['syllabus','material','review','change','answer','difficult','easy','content','platform'];
+  const found = keywords.filter(k => withText.some(r => r.desc.toLowerCase().includes(k)));
+  if (found.length)
+              items.push({cls:'warn', icon:'💡', title:'Common Keywords in Feedback', desc:found.slice(0,4).map(k=>`"${k}"`).join(', ')});
+
+  items.push({cls:'info', icon:'📊', title:`${groups.length} Groups Compared`, desc:`Across ${Object.keys(dist).length} distinct rating values`});
+
+  document.getElementById('insight-strip').innerHTML = items.map(i =>
+    `<div class="insight ${i.cls}">
+      <div class="ins-icon">${i.icon}</div>
+      <div><div class="ins-title">${escH(i.title)}</div><div class="ins-desc">${escH(i.desc)}</div></div>
+    </div>`).join('');
+}
+
+/* ── Rating Bars ── */
+function renderRatingBars(dist, total, maxR, minR) {
+  const rKeys = Object.keys(dist).map(Number).sort((a,b)=>b-a);
+  const maxN  = Math.max(...Object.values(dist));
+  const colors = ['rf1','rf2','rf3','rf4','rf5'];
+
+  document.getElementById('rbar-list').innerHTML = rKeys.map((r,i) => {
+    const n   = dist[r];
+    const pct = (n/total*100).toFixed(1);
+    const w   = (n/maxN*100).toFixed(1);
+    const cls = colors[Math.min(i, colors.length-1)];
+    return `<div class="rbar-row">
+      <div class="rbar-lbl">${r}<span class="rbar-star">★</span></div>
+      <div class="rbar-track"><div class="rbar-fill ${cls}" data-w="${w}" style="width:0%"></div></div>
+      <div class="rbar-n">${n}</div>
+      <div class="rbar-pct">${pct}%</div>
+    </div>`;
+  }).join('');
+  setTimeout(() => document.querySelectorAll('.rbar-fill[data-w]')
+    .forEach(e => e.style.width = e.dataset.w+'%'), 200);
+}
+
+/* ── Donut ── */
+function renderDonut(pos, neut, neg, total, avg) {
+  const cx=55,cy=55,r=38,C=2*Math.PI*r;
+  const segs=[
+    {p:pos/total, c:'var(--forest)', name:'Positive', n:pos},
+    {p:neut/total,c:'var(--gold)',   name:'Neutral',  n:neut},
+    {p:neg/total, c:'var(--rust)',   name:'Negative', n:neg},
+  ];
+  let off=0;
+  let svgHtml = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--cream-2)" stroke-width="14"/>`;
+  segs.forEach(s => {
+    if (s.p <= 0) return;
+    const d=s.p*C, g=C-d, rot=off*360-90;
+    svgHtml+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.c}" stroke-width="14"
+      stroke-dasharray="${d.toFixed(2)} ${g.toFixed(2)}" transform="rotate(${rot} ${cx} ${cy})"/>`;
+    off+=s.p;
+  });
+  document.getElementById('donut-svg').innerHTML = svgHtml;
+  document.getElementById('donut-avg').textContent = avg.toFixed(1);
+
+  document.getElementById('dleg').innerHTML = segs.map(s => `
+    <div class="dl-row">
+      <div class="dl-dot" style="background:${s.c}"></div>
+      <div class="dl-name">${s.name}</div>
+      <div class="dl-n">${s.n}</div>
+      <div class="dl-pct">${(s.n/total*100).toFixed(0)}%</div>
+    </div>`).join('');
+}
+
+/* ── Date Cols ── */
+function renderDateCols(dateCounts, allData, dist) {
+  const entries = Object.entries(dateCounts).sort((a,b) => a[0].localeCompare(b[0]));
+  if (!entries.length) { document.getElementById('date-cols').innerHTML = '<div style="color:var(--ink-4);font-size:12px;font-style:italic">No date column mapped.</div>'; return; }
+
+  const colors = ['var(--forest)','var(--gold)','var(--rust)','var(--slate)','var(--amber)'];
+
+  document.getElementById('date-cols').innerHTML = entries.slice(0,4).map(([date,count],i) => {
+    const rows = allData.filter(r => r.date === date);
+    const avg  = rows.reduce((s,r)=>s+r.rating,0)/rows.length;
+    const rDist={};
+    rows.forEach(r=>{ const k=Math.round(r.rating); rDist[k]=(rDist[k]||0)+1; });
+    const dKeys = Object.keys(dist).map(Number).sort();
+    const maxN  = Math.max(...Object.values(rDist),1);
+    const bars  = dKeys.map((k,j) => {
+      const h = Math.max(4, Math.round((rDist[k]||0)/maxN*22));
+      const op = (rDist[k]||0)>0?.85:.18;
+      return `<div style="width:9px;border-radius:2px 2px 0 0;height:${h}px;opacity:${op};background:${colors[j%colors.length]}"></div>`;
+    }).join('');
+    return `<div class="date-col">
+      <div class="date-lbl">${escH(date)}</div>
+      <div class="date-count">${count}</div>
+      <div class="date-avg">avg ${avg.toFixed(2)}★</div>
+      <div class="mini-bars">${bars}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Heatmap ── */
+function renderHeatmap(groups, dist, minR, maxR) {
+  const rKeys = Object.keys(dist).map(Number).sort();
+  const hC = (n) => n===0?'h-zero':n>=3?'h-hi':n>=2?'h-mid':'h-lo';
+  const aC = (avg) => {
+    const range=maxR-minR||1;
+    if (avg >= minR+range*.65) return 'ap-hi';
+    if (avg >= minR+range*.35) return 'ap-mid';
+    return 'ap-lo';
+  };
+  const sent = (avg) => {
+    const range=maxR-minR||1;
+    if (avg >= minR+range*.8)  return '😊 Very Positive';
+    if (avg >= minR+range*.55) return '🙂 Positive';
+    if (avg >= minR+range*.35) return '😐 Neutral';
+    if (avg >= minR+range*.15) return '😕 Mixed';
+    return '😞 Negative';
+  };
+
+  // Rebuild header
+  document.querySelector('#hm-tbl thead tr').innerHTML =
+    '<th>Group</th><th>Responses</th>' +
+    rKeys.map(r=>`<th>${r}★</th>`).join('') +
+    '<th>Avg</th><th>Sentiment</th>';
+
+  document.getElementById('hm-body').innerHTML = groups.map(g => {
+    const rDist={};
+    g.rows.forEach(r=>{ const k=Math.round(r.rating); rDist[k]=(rDist[k]||0)+1; });
+    return `<tr>
+      <td><div class="col-name">${escH(g.name)}</div><div class="col-count">${g.count} resp.</div></td>
+      <td><b style="font-family:var(--font-mono);font-size:13px">${g.count}</b></td>
+      ${rKeys.map(r=>`<td><div class="hcell ${hC(rDist[r]||0)}">${rDist[r]||'–'}</div></td>`).join('')}
+      <td><span class="avg-pill ${aC(g.avg)}">${g.avg.toFixed(2)}★</span></td>
+      <td style="font-size:12px;color:var(--ink-3)">${sent(g.avg)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Feedback Wall ── */
+function renderFeedbackWall(allData, withText) {
+  if (!withText.length) {
+    document.getElementById('fb-grid').innerHTML = '<div style="color:var(--ink-4);font-style:italic;font-size:13px;padding:20px 0;grid-column:1/-1">No written feedback found in this dataset.</div>';
+    document.getElementById('note-box').style.display = 'none';
+    return;
+  }
+
+  // Deduplicate
+  const seen={}, items=[];
+  withText.forEach(d => {
+    const k = d.desc.toLowerCase().trim();
+    if(seen[k]){ seen[k].count++; return; }
+    const o={...d,count:1}; seen[k]=o; items.push(o);
+  });
+
+  const maxR = Math.max(...allData.map(r=>r.rating));
+  const minR = Math.min(...allData.map(r=>r.rating));
+  const range = maxR-minR||1;
+
+  const rClass = (r) => {
+    const pct = (r-minR)/range;
+    if (pct >= .8)  return 'rs5';
+    if (pct >= .55) return 'rs4';
+    if (pct >= .35) return 'rs3';
+    if (pct >= .15) return 'rs2';
+    return 'rs1';
+  };
+  const rColor = (r) => {
+    const pct = (r-minR)/range;
+    if (pct >= .6) return 'var(--forest)';
+    if (pct >= .35) return 'var(--gold)';
+    return 'var(--rust)';
+  };
+  const stars = (r, max) => {
+    const n = Math.round((r/max)*5);
+    return '⭐'.repeat(Math.max(1,n));
+  };
+
+  document.getElementById('fb-grid').innerHTML = items.map(d => {
+    const cnt = d.count>1?`<span class="fb-count-tag">×${d.count}</span>`:'';
+    return `<div class="fb-card ${rClass(d.rating)}">
+      <div class="fb-top">
+        <div class="fb-stars">${stars(d.rating,maxR).split('').map(s=>`<span class="fb-star">${s}</span>`).join('')}</div>
+        <span class="fb-rating-lbl" style="color:${rColor(d.rating)}">${d.rating}/${maxR}</span>
+        ${d.college && d.college!=='Unknown'?`<div class="fb-tag">${escH(d.college)}</div>`:''}
+        ${d.date?`<div class="fb-tag" style="color:var(--ink-4)">${escH(d.date)}</div>`:''}
+        ${cnt}
+      </div>
+      <div class="fb-body">"${escH(d.desc)}"</div>
+    </div>`;
+  }).join('');
+
+  const silent = allData.length - withText.length;
+  if (silent > 0) {
+    const nb = document.getElementById('note-box');
+    nb.style.display = 'block';
+    nb.innerHTML = `<strong>Note:</strong> ${silent} of ${allData.length} students left no written description or submitted only a placeholder. All ratings are still counted in the statistics.`;
+  }
+  document.getElementById('badge-fb').textContent = `${items.length} unique responses`;
+}
+
+/* ════════ AI SUMMARY ════════ */
+async function generateAI() {
+  const key = APP.apiKey || document.getElementById('api-key')?.value?.trim() || '';
+
+  if (!key) {
+    const k = prompt('Enter your Anthropic API key to generate AI summary:');
+    if (!k) return;
+    APP.apiKey = k.trim();
+  }
+
+  const btn = document.getElementById('ai-btn');
+  btn.disabled=true; btn.innerHTML='<span class="spin"></span> Generating…';
+
+  const D = APP.data;
+  const withText = D.filter(r => r.desc && r.desc.length>3 && !isPlaceholder(r.desc));
+  const total = D.length;
+  const avg   = D.reduce((s,r)=>s+r.rating,0)/total;
+
+  const feedbackLines = withText
+    .map(r=>`[${r.rating}★${r.college&&r.college!=='Unknown'?' | '+r.college:''}${r.date?' | '+r.date:''}]: "${r.desc}"`)
+    .join('\n');
+
+  const groupLines = Object.entries(
+    D.reduce((acc,r)=>{ acc[r.college]=(acc[r.college]||[]); acc[r.college].push(r.rating); return acc; },{})
+  ).map(([g,rs])=>`${g}: avg ${(rs.reduce((s,v)=>s+v,0)/rs.length).toFixed(2)}★ (${rs.length} resp)`).join(', ');
+
+  const maxR = Math.max(...D.map(r=>r.rating));
+  const minR = Math.min(...D.map(r=>r.rating));
+  const range = maxR-minR||1;
+  const pos  = D.filter(r=>r.rating>=minR+range*.6).length;
+  const neg  = D.filter(r=>r.rating<=minR+range*.3).length;
+  const neut = total-pos-neg;
+
+  const prompt = `You are an educational assessment analyst. Below is student feedback data.
+
+${withText.length} written responses out of ${total} total:
+${feedbackLines || 'No written feedback.'}
+
+STATS: ${total} total · avg ${avg.toFixed(2)}/${maxR} · ${pos} positive · ${neut} neutral · ${neg} negative
+GROUPS: ${groupLines || 'No group data.'}
+
+Write a SHORT, CRISP, INSIGHTFUL summary. Be direct. Mention specifics. No fluff.
+
+Respond ONLY with valid JSON (no markdown, no preamble):
+{
+  "headline": "One punchy sentence, max 12 words, the single biggest takeaway",
+  "overview": "Exactly 3 sentences. Overall picture, key pattern, most critical action item.",
+  "themes": [
+    { "emoji": "one emoji", "title": "3-5 word title", "description": "1-2 tight, specific sentences", "type": "positive|negative|suggestion" }
+  ]
+}
+Exactly 4 themes. Return ONLY valid JSON.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':APP.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4.5',max_tokens:900,messages:[{role:'user',content:prompt}]})
+    });
+    if(!res.ok){const e=await res.json().catch(()=>{});throw new Error(e?.error?.message||`HTTP ${res.status}`);}
+    const data=await res.json();
+    const txt=data.content?.[0]?.text||'';
+    const m=txt.match(/\{[\s\S]*\}/);
+    if(!m) throw new Error('No JSON returned');
+    const p=JSON.parse(m[0]);
+
+    const tm={positive:'t-pos',negative:'t-neg',suggestion:'t-sug'};
+    const tl={positive:'Praise',negative:'Pain Point',suggestion:'Suggestion'};
+
+    document.getElementById('ai-out').innerHTML=`
+      <div class="ai-headline">${escH(p.headline)}</div>
+      <div class="ai-overview">${escH(p.overview)}</div>
+      <div class="ai-themes-grid">
+        ${(p.themes||[]).map(t=>`
+          <div class="ai-theme">
+            <div class="ai-theme-emo">${t.emoji||'🔹'}</div>
+            <div class="ai-theme-title">${escH(t.title)}</div>
+            <div class="ai-theme-desc">${escH(t.description)}</div>
+            <span class="ai-theme-tag ${tm[t.type]||'t-neg'}">${tl[t.type]||t.type}</span>
+          </div>`).join('')}
+      </div>
+      <div class="ai-actions">
+        <button class="btn-sm" onclick="generateAI()">↺ Regenerate</button>
+      </div>`;
+  } catch(e) {
+    document.getElementById('ai-out').innerHTML=`<div style="color:var(--rust-light);font-size:13px">Error: ${escH(e.message)}</div>`;
+  } finally {
+    btn.disabled=false;
+    btn.innerHTML='✦ AI Summary';
+  }
+}
+
+/* ════════ FEEDBACK DESCRIPTION SUMMARY ════════ */
+async function generateFeedbackSummary() {
+  const key = APP.apiKey || document.getElementById('api-key')?.value?.trim() || '';
+  if (!key) {
+    const k = prompt('Enter your Anthropic API key to generate the summary:');
+    if (!k) return;
+    APP.apiKey = k.trim();
+  }
+
+  const btn = document.getElementById('fds-btn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Summarising…';
+
+  const D = APP.data;
+  const withText = D.filter(r => r.desc && r.desc.length > 3 && !isPlaceholder(r.desc));
+
+  if (!withText.length) {
+    document.getElementById('fds-out').innerHTML = '<div class="fds-ph">No written descriptions found in this dataset.</div>';
+    btn.disabled = false; btn.innerHTML = '✦ Summarise Descriptions';
+    return;
+  }
+
+  const allDescs = withText.map((r, i) => `${i+1}. "${r.desc}"`).join('\n');
+
+  const prompt = `You are analysing student feedback descriptions. Below are all the written responses:
+
+${allDescs}
+
+Your task:
+1. Write a SHORT, PLAIN-ENGLISH summary (3-5 sentences) of what students collectively said. Capture the overall tone, common praises, common complaints, and any recurring suggestions. Be specific — use actual words/phrases from the feedback.
+2. List up to 8 recurring keywords or short phrases (1-3 words each), tagged as positive, negative, or neutral.
+
+Respond ONLY with valid JSON (no markdown, no preamble):
+{
+  "summary": "3-5 sentence plain-English summary of all descriptions",
+  "keywords": [
+    { "word": "short phrase", "type": "positive|negative|neutral" }
+  ]
+}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': APP.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 700, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (!res.ok) { const e = await res.json().catch(() => {}); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
+    const data = await res.json();
+    const txt = data.content?.[0]?.text || '';
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('No JSON returned');
+    const p = JSON.parse(m[0]);
+
+    const kwHtml = (p.keywords || []).map(k =>
+      `<span class="fds-tag ${k.type === 'positive' ? 'pos' : k.type === 'negative' ? 'neg' : 'neu'}">${escH(k.word)}</span>`
+    ).join('');
+
+    document.getElementById('fds-out').innerHTML = `
+      <div class="fds-summary-text">${escH(p.summary)}</div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-4);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Recurring Themes</div>
+      <div class="fds-tags">${kwHtml}</div>
+      <div class="fds-meta">Based on ${withText.length} written description${withText.length !== 1 ? 's' : ''} out of ${D.length} total responses.</div>
+      <div class="fds-actions"><button class="btn-sm btn-ghost" style="font-family:var(--font-body);font-size:12px" onclick="generateFeedbackSummary()">↺ Regenerate</button></div>`;
+  } catch (e) {
+    document.getElementById('fds-out').innerHTML = `<div style="color:var(--rust);font-size:13px">Error: ${escH(e.message)}</div>`;
+  } finally {
+    btn.disabled = false; btn.innerHTML = '✦ Summarise Descriptions';
+  }
+}
+
+/* ════════ UTILS ════════ */
+function resetApp() {
+  APP = { rows:[], cols:[], map:{}, apiKey:'', data:[] };
+  document.getElementById('upload-screen').style.display = 'flex';
+  document.getElementById('dashboard-screen').classList.remove('visible');
+  document.getElementById('mapper').classList.remove('visible');
+  setDZ('', '📊', 'Drag & drop your CSV here', 'or click to browse · .csv files only');
+  document.getElementById('drop-zone').className = 'drop-zone';
+  document.getElementById('file-input').value = '';
+  hideErr();
+}
+
+function isPlaceholder(s) {
+  const t = s.toLowerCase().trim();
+  return ['na','n/a','ntg','niii','..','...','none','nil','-','good','goodd','ok','okay','excellent','nice'].includes(t) || t.length < 2;
+}
+function showErr(m) { const e=document.getElementById('err-msg'); e.textContent=m; e.style.display='block'; }
+function hideErr()  { document.getElementById('err-msg').style.display='none'; }
+function escH(s)    { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
